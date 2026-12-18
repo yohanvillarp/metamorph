@@ -35,7 +35,8 @@ const ARCHETYPES: ArchetypeInfo[] = [
     name: 'Express Layered API',
     category: 'backend',
     path: resolve(process.cwd(), 'lab/archetypes/backend/express-layered-api'),
-    description: 'Layered architecture Express API with dedicated routes, controllers, and services.',
+    description:
+      'Layered Express API with routes, controllers, services, bearer-token auth middleware, centralized error handling, and a black-box HTTP test suite.',
     sourceFramework: 'express',
     recommendedTargets: ['hono', 'fastify', 'nestjs'],
   },
