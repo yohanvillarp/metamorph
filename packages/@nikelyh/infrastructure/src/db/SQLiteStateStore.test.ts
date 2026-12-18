@@ -249,4 +249,12 @@ describe('SQLiteStateStore', () => {
     assert.equal(persisted.eventName, 'worker.started');
     assert.equal(persisted.timestamp.toISOString(), second.timestamp.toISOString());
   });
+
+  test('close() flushes the handle and is safe to call twice', async () => {
+    const { store } = createTestStore();
+    await store.logEvent('migration.started', { runId: 'run-close' });
+    store.close();
+    store.close();
+    await assert.rejects(store.logEvent('x', {}));
+  });
 });
