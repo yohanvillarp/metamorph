@@ -18,6 +18,7 @@ import {
 } from '@nikelyh/infrastructure';
 import { MigrationRunner } from '@nikelyh/application';
 import { MetamorphConfig, MigrationPlan, validateDisabledAgents, resolveMigrationCatalog } from '@nikelyh/domain';
+import { registerGracefulShutdown } from '../../utils/gracefulShutdown';
 import {
   RunCommandOptions,
   SUPPORTED_MIGRATIONS,
@@ -143,6 +144,26 @@ function createShadowTools(shadowBase: string) {
   ];
 }
 
+/**
+ * Marks a run that was interrupted by a signal as failed so it never lingers
+ * as "in progress" in `metamorph list` or the dashboard. The swarm runs in
+ * this same process, so once we exit the run is dead either way; this just
+ * records that honestly.
+ */
+async function markRunInterrupted(store: SQLiteStateStore, planId: string, signal: string): Promise<void> {
+  try {
+    const plan = await store.getPlan(planId);
+    if (!plan || plan.phase === 'completed' || plan.phase === 'failed') return;
+    plan.phase = 'failed';
+    plan.outcome = 'failed';
+    await store.savePlan(plan);
+    await store.logEvent('migration.interrupted', { planId, runId: plan.runId, signal });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(chalk.yellow(`Could not record the interrupted run: ${message}`));
+  }
+}
+
 async function pollMigrationLoop(
   store: SQLiteStateStore,
   result: { planId: string; shadowPath: string; runId: string },
@@ -242,6 +263,12 @@ export async function executeRunAction(targetPathArg: string | undefined, option
     console.log(chalk.blue(`\n⏳ Swarm is executing migration in shadow workspace...`));
 
     const waitSpinner = ora('Waiting for swarm to complete migration...').start();
+    registerGracefulShutdown(async (signal) => {
+      waitSpinner.fail(chalk.yellow(`Migration interrupted (${signal}). Recording run as failed...`));
+      await markRunInterrupted(store, result.planId, signal);
+      store.close();
+      console.log(chalk.gray(`Shadow workspace kept at ${result.shadowPath} for inspection.`));
+    });
     await pollMigrationLoop(store, result, targetPath, waitSpinner);
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
