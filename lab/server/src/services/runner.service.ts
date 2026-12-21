@@ -5,16 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { SandboxService } from './sandbox.service.js';
 import { DiffService } from './diff.service.js';
 import { MetricsService } from './metrics.service.js';
+import { ProvenanceService } from './provenance.service.js';
+import { findMonorepoRoot } from '../utils/monorepo.js';
 import type { BenchmarkRunRequest, BenchmarkRunResult } from '../types/index.js';
-
-function findMonorepoRoot(startDir: string): string {
-  let dir = startDir;
-  while (dir !== dirname(dir)) {
-    if (existsSync(join(dir, 'turbo.json'))) return dir;
-    dir = dirname(dir);
-  }
-  return process.cwd();
-}
 
 export class RunnerService {
   private readonly monorepoRoot: string;
@@ -22,7 +15,8 @@ export class RunnerService {
   constructor(
     private readonly sandboxService: SandboxService,
     private readonly metricsService: MetricsService,
-    private readonly diffService: DiffService
+    private readonly diffService: DiffService,
+    private readonly provenanceService: ProvenanceService
   ) {
     const thisDir = dirname(fileURLToPath(import.meta.url));
     this.monorepoRoot = findMonorepoRoot(thisDir);
@@ -39,12 +33,13 @@ export class RunnerService {
     // 1. Create isolated sandbox
     const sandboxPath = this.sandboxService.createSandbox(runId, archetypePath);
 
-    // 2. Save initial pending record
+    // 2. Save initial pending record with provenance so even crashed runs carry it
     const initialResult: BenchmarkRunResult = {
       runId,
       archetypeId: req.archetypeId,
       status: 'pending',
       startedAt,
+      ...this.provenanceFields(req),
     };
     this.metricsService.saveRun(initialResult);
 
@@ -73,6 +68,7 @@ export class RunnerService {
       archetypeId: req.archetypeId,
       status: 'running',
       startedAt: new Date(startMs).toISOString(),
+      ...this.provenanceFields(req),
     });
 
     const cliPath = resolve(this.monorepoRoot, 'packages/@nikelyh/cli/dist/index.js');
@@ -103,6 +99,9 @@ export class RunnerService {
 
       const errorOutput = stderr.trim() || stdout.slice(-2000);
 
+      // Aggregate token usage recorded by the spawned CLI for this run
+      const tokenTotals = this.provenanceService.collectTokenTotals(runId);
+
       if (exitCode === 0) {
         this.metricsService.saveRun({
           runId,
@@ -113,6 +112,8 @@ export class RunnerService {
           durationMs,
           filesModifiedCount,
           buildSuccess: true,
+          ...this.provenanceFields(req),
+          ...tokenTotals,
         });
       } else {
         this.metricsService.saveRun({
@@ -125,6 +126,8 @@ export class RunnerService {
           filesModifiedCount,
           buildSuccess: false,
           error: errorOutput.slice(0, 2000) || `Process exited with code ${exitCode}`,
+          ...this.provenanceFields(req),
+          ...tokenTotals,
         });
       }
     } catch (err: unknown) {
@@ -137,8 +140,17 @@ export class RunnerService {
         completedAt: new Date().toISOString(),
         durationMs: Date.now() - startMs,
         error: message.slice(0, 2000),
+        ...this.provenanceFields(req),
       });
     }
+  }
+
+  private provenanceFields(req: BenchmarkRunRequest): Pick<BenchmarkRunResult, 'metamorphVersion' | 'targetFramework' | 'usedMockLLM'> {
+    return {
+      metamorphVersion: this.provenanceService.resolveMetamorphVersion() ?? req.metamorphVersion,
+      targetFramework: req.targetFramework,
+      usedMockLLM: Boolean(req.useMockLLM),
+    };
   }
 
   /**

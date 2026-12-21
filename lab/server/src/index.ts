@@ -6,6 +6,7 @@ import { SandboxService } from './services/sandbox.service.js';
 import { MetricsService } from './services/metrics.service.js';
 import { RunnerService } from './services/runner.service.js';
 import { DiffService } from './services/diff.service.js';
+import { ProvenanceService } from './services/provenance.service.js';
 
 import { ArchetypesController } from './controllers/archetypes.controller.js';
 import { BenchmarkController } from './controllers/benchmark.controller.js';
@@ -21,7 +22,8 @@ app.use(express.json());
 const sandboxService = new SandboxService();
 const metricsService = new MetricsService();
 const diffService = new DiffService();
-const runnerService = new RunnerService(sandboxService, metricsService, diffService);
+const provenanceService = new ProvenanceService();
+const runnerService = new RunnerService(sandboxService, metricsService, diffService, provenanceService);
 
 // Controllers
 const archetypesController = new ArchetypesController();
