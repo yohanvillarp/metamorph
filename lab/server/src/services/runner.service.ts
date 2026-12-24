@@ -1,11 +1,20 @@
 import { spawn } from 'node:child_process';
 import { resolve, join, dirname } from 'node:path';
-import { existsSync, cpSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SandboxService } from './sandbox.service.js';
 import { DiffService } from './diff.service.js';
 import { MetricsService } from './metrics.service.js';
+import { ShadowLocatorService } from './shadow-locator.service.js';
 import type { BenchmarkRunRequest, BenchmarkRunResult } from '../types/index.js';
+
+export interface RunnerServiceOptions {
+  /** Directory the CLI is spawned in. The CLI anchors `.metamorph/` here. Defaults to the monorepo root. */
+  cliCwd?: string;
+  /** Entry point handed to `node`. Defaults to the built CLI inside the monorepo. */
+  cliPath?: string;
+  shadowLocator?: ShadowLocatorService;
+}
 
 function findMonorepoRoot(startDir: string): string {
   let dir = startDir;
@@ -17,15 +26,21 @@ function findMonorepoRoot(startDir: string): string {
 }
 
 export class RunnerService {
-  private readonly monorepoRoot: string;
+  private readonly cliCwd: string;
+  private readonly cliPath: string;
+  private readonly shadowLocator: ShadowLocatorService;
 
   constructor(
     private readonly sandboxService: SandboxService,
     private readonly metricsService: MetricsService,
-    private readonly diffService: DiffService
+    private readonly diffService: DiffService,
+    options: RunnerServiceOptions = {}
   ) {
     const thisDir = dirname(fileURLToPath(import.meta.url));
-    this.monorepoRoot = findMonorepoRoot(thisDir);
+    const monorepoRoot = findMonorepoRoot(thisDir);
+    this.cliCwd = options.cliCwd ?? monorepoRoot;
+    this.cliPath = options.cliPath ?? resolve(monorepoRoot, 'packages/@nikelyh/cli/dist/index.js');
+    this.shadowLocator = options.shadowLocator ?? new ShadowLocatorService();
   }
 
   public async startBenchmark(
@@ -75,9 +90,8 @@ export class RunnerService {
       startedAt: new Date(startMs).toISOString(),
     });
 
-    const cliPath = resolve(this.monorepoRoot, 'packages/@nikelyh/cli/dist/index.js');
     const args = [
-      cliPath,
+      this.cliPath,
       'run',
       sandboxPath,
       '--from', sourceFramework,
@@ -94,8 +108,16 @@ export class RunnerService {
       const durationMs = Date.now() - startMs;
       const completedAt = new Date().toISOString();
 
-      // Metamorph writes to .metamorph/shadow/<runId> — sync results back to lab sandbox
-      this.syncShadowToSandbox(sandboxPath);
+      // The CLI writes its shadow workspace relative to the cwd it was spawned in,
+      // not inside the sandbox — resolve it for this run and sync it back to the sandbox.
+      const synced = this.shadowLocator.syncToSandbox({
+        cliCwd: this.cliCwd,
+        sandboxPath,
+        stdout,
+      });
+      if (!synced) {
+        console.warn(`[Runner] No shadow workspace found for ${runId}; file diff will be empty.`);
+      }
 
       // Count files modified by comparing sandbox against original archetype
       const diffs = this.diffService.compareDirectories(archetypePath, sandboxPath);
@@ -141,29 +163,10 @@ export class RunnerService {
     }
   }
 
-  /**
-   * Metamorph writes migrated files to .metamorph/shadow/<runId>/ inside the sandbox.
-   * Copy the latest shadow run contents back into the sandbox root so diffService
-   * can compare against the original archetype.
-   */
-  private syncShadowToSandbox(sandboxPath: string): void {
-    const shadowBase = join(sandboxPath, '.metamorph', 'shadow');
-    if (!existsSync(shadowBase)) return;
-
-    const runs = readdirSync(shadowBase).sort();
-    const latestRun = runs[runs.length - 1];
-    if (!latestRun) return;
-
-    const shadowDir = join(shadowBase, latestRun);
-    if (!existsSync(shadowDir)) return;
-
-    cpSync(shadowDir, sandboxPath, { recursive: true, force: true });
-  }
-
   private spawnProcess(command: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, {
-        cwd: this.monorepoRoot,
+        cwd: this.cliCwd,
         env: { ...process.env },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
