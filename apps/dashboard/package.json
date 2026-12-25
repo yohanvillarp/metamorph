@@ -11,11 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "lucide-react": "^1.79.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "lucide-react": "^1.94.0",
     "react": "^19.2.8",
     "react-dom": "^19.3.1",
-    "recharts": "^3.10.1",
+    "recharts": "^3.11.3",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
