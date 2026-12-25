@@ -172,6 +172,10 @@ Metamorph provides a suite of structured, professional PR templates in `.github/
 1. **Identify Change Category**: Select the exact template file matching the scope of work.
 2. **Enforce Core Invariants**: Verify Zero I/O in Domain, Shadow Workspace isolation, Mozaik v4 bus, SQLite auto-migrations, polymorphic package managers, and zero emojis in UI.
 3. **Provide Reproducible Evidence**: Include test commands (`npm run typecheck`, `npm run test`, `npm run build`) and reproduction steps.
+4. **Changeset & Release Hygiene**:
+   - **Target `@nikelyh/metamorph` only**: Internal workspaces (`@nikelyh/domain`, `@nikelyh/application`, `@nikelyh/infrastructure`, `dashboard`, `@metamorph-lab/server`, `@metamorph-lab/ui`) are ignored in `.changeset/config.json`. **NEVER** create a mixed changeset combining an ignored package with `@nikelyh/metamorph` (Changesets v3 rejects mixed changesets).
+   - **No changeset for `lab/`-only PRs**: `lab/` is a private R&D environment not published to npm. Do NOT bump `@nikelyh/metamorph` for changes limited to `lab/`, docs, tests, or CI (omit the changeset or use `npx changeset --empty`).
+   - **SemVer discipline**: Use `patch` for fixes, lifecycle hardening, and UI polish; reserve `minor` for new user-facing commands, features, or migration targets. Releases flow automatically: `develop` → Changesets PR → `release-pr.yml` (`develop` → `main`) → `publish.yml` (npm OIDC Trusted Publishing).
 
 ---
 

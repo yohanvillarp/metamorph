@@ -45,3 +45,7 @@ When the user asks an agent to propose a Pull Request, branch name, or PR descri
 2. **Read the corresponding template** from `.github/PULL_REQUEST_TEMPLATE/<template>.md`.
 3. **Fill out all sections rigorously**, specifying root cause, architectural layers, verification evidence (`npm run typecheck`, `npm run test`, `npm run build`), and testing commands.
 4. **Follow Conventional Commits**: Ensure the PR title follows `<type>(<scope>): <description>`.
+5. **Respect Changeset & `lab/` Release Boundaries**:
+   - Only `@nikelyh/metamorph` is published to npm; **never** mix ignored packages (`@nikelyh/domain`, `@nikelyh/application`, `@nikelyh/infrastructure`, `dashboard`, `@metamorph-lab/*`) with `@nikelyh/metamorph` in a `.changeset/*.md` file.
+   - **Do not** add a `@nikelyh/metamorph` changeset for PRs that only modify `lab/`, docs, tests, or CI (omit the changeset or use an empty changeset `---\n---`).
+   - Use `patch` for bug fixes, hardening, and UI polish; reserve `minor` for new user-facing features, CLI commands, or migration targets.

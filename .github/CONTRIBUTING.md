@@ -26,13 +26,15 @@ This repository uses the standard Git Flow model:
     Example: `feat(cli): add new parallel processing flag`
 
 3.  **Generate a Changeset (Versioning & Changelogs)**:
-    If your PR modifies package code (`packages/@nikelyh/*` or `apps/dashboard/*`), create a changeset:
+    If your PR modifies publishable package code (`packages/@nikelyh/*` or `apps/dashboard/*`), create a changeset:
     ```bash
     npm run changeset
     ```
-    Follow the interactive prompts to pick the affected package(s) and bump type (`patch` for fixes, `minor` for new features).
-    - **Internal changes / Refactoring**: If your PR contains internal code cleanup that should not trigger an npm release, run `npx changeset --empty` or add the `skip-changeset` label to your PR.
-    - Changes that only touch documentation or tests do not require a changeset.
+    Follow the interactive prompts to pick **`@nikelyh/metamorph`** and the bump type (`patch` for bug fixes, hardening, or UI polish; `minor` only for new user-facing commands, features, or migration targets).
+    - **Single publishable package rule (No Mixed Changesets)**: Only `@nikelyh/metamorph` is published to npm. Internal workspaces (`@nikelyh/domain`, `@nikelyh/application`, `@nikelyh/infrastructure`, `dashboard`, `@metamorph-lab/server`, `@metamorph-lab/ui`) are listed in `ignore` inside `.changeset/config.json`. **Never include an ignored package alongside `@nikelyh/metamorph` in the same changeset**, or Changesets v3 will fail the version workflow (`Mixed changesets are not allowed`).
+    - **`lab/` PRs do NOT need a changeset**: `lab/` (`@metamorph-lab/*` and `lab/archetypes/*`) is a private R&D benchmarking environment and is not published to npm. **Do not** add `"@nikelyh/metamorph": patch` to `lab/`-only PRs; omit the changeset (the PR bot already ignores `lab/`) or run `npx changeset --empty`.
+    - **Internal changes / Refactoring**: If your PR contains internal cleanup that should not trigger an npm release, run `npx changeset --empty` or add the `skip-changeset` label to your PR.
+    - Changes that only touch documentation, CI workflows, or tests do not require a changeset.
 
 4.  **Open a Pull Request (PR)**:
     Push your branch and open a PR on GitHub targeting **the `develop` branch** (NOT `main`).

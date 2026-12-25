@@ -26,13 +26,15 @@ Este repositorio utiliza el modelo estándar de Git Flow:
     Ejemplo: `feat(cli): add new parallel processing flag`
 
 3.  **Genera un Changeset (Versionado y Changelog)**:
-    Si tu PR modifica código de paquetes (`packages/@nikelyh/*` o `apps/dashboard/*`), genera un changeset:
+    Si tu PR modifica código publicable (`packages/@nikelyh/*` o `apps/dashboard/*`), genera un changeset:
     ```bash
     npm run changeset
     ```
-    Sigue las instrucciones interactivas para elegir el/los paquete(s) afectados y el nivel de incremento (`patch` para correcciones, `minor` para nuevas características).
-    - **Cambios internos / Refactorización**: Si tu PR contiene limpieza de código o cambios internos que no ameritan un release en npm, ejecuta `npx changeset --empty` o añade la etiqueta `skip-changeset` a tu PR.
-    - Si el PR solo modifica documentación o tests, no es necesario un changeset.
+    Sigue las instrucciones interactivas seleccionando **`@nikelyh/metamorph`** y el nivel de incremento (`patch` para correcciones, mejoras internas o ajustes de UI; `minor` solo para comandos, features o targets de migración nuevos visibles al usuario).
+    - **Regla de paquete único (Prohibido mezclar paquetes ignorados)**: Solo `@nikelyh/metamorph` se publica en npm. Los workspaces internos (`@nikelyh/domain`, `@nikelyh/application`, `@nikelyh/infrastructure`, `dashboard`, `@metamorph-lab/server`, `@metamorph-lab/ui`) están en `ignore` dentro de `.changeset/config.json`. **Nunca incluyas un paquete ignorado junto a `@nikelyh/metamorph` en el mismo changeset**, o Changesets v3 hará fallar el workflow de versionado (`Mixed changesets are not allowed`).
+    - **Los PRs exclusivos de `lab/` NO llevan changeset**: `lab/` (`@metamorph-lab/*` y `lab/archetypes/*`) es un entorno privado de R&D/benchmarking y no se publica en npm. **No** agregues `"@nikelyh/metamorph": patch` a PRs que solo tocan `lab/`; omite el changeset (el bot ya ignora `lab/`) o ejecuta `npx changeset --empty`.
+    - **Cambios internos / Refactorización**: Si tu PR contiene limpieza interna que no amerita un release en npm, ejecuta `npx changeset --empty` o añade la etiqueta `skip-changeset` a tu PR.
+    - Si el PR solo modifica documentación, workflows de CI o tests, no es necesario un changeset.
 
 4.  **Abre un Pull Request (PR)**:
     Sube tu rama y abre un PR en GitHub apuntando **hacia la rama `develop`** (NO hacia `main`).
