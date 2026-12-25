@@ -1,6 +1,6 @@
 {
   "name": "@nikelyh/metamorph",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Autonomous multi-agent migration and refactoring engine powered by Mozaik v4",
   "license": "GPL-3.0-or-later",
   "repository": {
@@ -34,8 +34,8 @@
     "test": "tsx --test src/**/*.test.ts"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.7.3",
-    "@mozaik-ai/core": "^4.1.0",
+    "@inquirer/prompts": "^8.8.1",
+    "@mozaik-ai/core": "^4.2.0",
     "chalk": "^6.0.1",
     "commander": "^15.0.0",
     "cors": "^2.8.6",

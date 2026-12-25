@@ -4,9 +4,9 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
   workflow_dispatch:
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 permissions:
   contents: read
@@ -20,19 +20,37 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Check if version is already published
+        id: check_version
+        run: |
+          VERSION=$(node -p "require('./packages/@nikelyh/cli/package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if npm view "@nikelyh/metamorph@${VERSION}" version >/dev/null 2>&1; then
+            echo "Version ${VERSION} is already published on npm. Skipping publish."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Version ${VERSION} not found on npm. Proceeding to build and publish."
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install dependencies (clean install)
+        if: steps.check_version.outputs.should_publish == 'true'
         run: npm ci
 
       - name: Build monorepo packages
+        if: steps.check_version.outputs.should_publish == 'true'
         run: npm run build
 
-      - name: Publish to npm
-        run: npm publish --workspace=@nikelyh/metamorph --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Upgrade npm for OIDC Trusted Publishing
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm install -g npm@latest
+
+      - name: Publish to npm (OIDC Trusted Publisher)
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm publish --workspace=@nikelyh/metamorph --provenance --access public
