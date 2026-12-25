@@ -21,6 +21,11 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const pullNumber = context.payload.pull_request.number;
+            const prAuthor = context.payload.pull_request.user?.login || '';
+            if (prAuthor === 'dependabot[bot]') {
+              core.info('Bypassed silently for Dependabot PR.');
+              return;
+            }
             const commitSha = context.payload.pull_request.head.sha.substring(0, 7);
             const marker = '<!-- metamorph-changeset-bot -->';
 
