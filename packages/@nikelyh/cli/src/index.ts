@@ -17,7 +17,7 @@ const program = new Command();
 program
   .name('metamorph')
   .description('AI-powered technology migration tool using Mozaik Agents')
-  .version('2.4.0');
+  .version('2.4.1');
 
 registerRunCommand(program);
 registerApplyCommand(program);

@@ -16,8 +16,8 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^22.20.4",
-    "tsx": "^4.23.15"
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

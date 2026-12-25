@@ -1,4 +1,4 @@
-import { BookOpen, Bug, Globe, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Bug, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import type { MigrationPlan } from '@/entities/migration';
 import { PROJECT_LINKS } from '@/shared/config';
 
@@ -26,8 +26,12 @@ export const DashboardHeader = ({
   return (
     <header className="flex flex-col md:flex-row md:justify-between items-start md:items-center gap-4 mb-8 pb-4 border-b-4 border-neo-border">
       <a href={PROJECT_LINKS.website} target="_blank" rel="noreferrer noopener" title="Metamorph Official Website" className="flex items-center gap-3 hover:opacity-80">
-        <div className="h-12 w-12 border-2 border-neo-border bg-[#06090e] p-1 shadow-[2px_2px_0px_0px_var(--neo-text)] flex items-center justify-center shrink-0">
-          <img src="/logo.svg" alt="Metamorph" className="h-full w-full object-contain" />
+        <div className="h-12 w-12 border-2 border-neo-border bg-neo-surface p-1.5 shadow-[2px_2px_0px_0px_var(--neo-shadow)] flex items-center justify-center shrink-0">
+          <img
+            src="/logo.svg"
+            alt="Metamorph"
+            className="h-full w-full object-contain drop-shadow-[0_1px_2px_rgba(2,132,199,0.55)]"
+          />
         </div>
         <div>
           <h1 className="text-3xl font-black uppercase tracking-widest flex items-center gap-2">
@@ -103,20 +107,12 @@ export const DashboardHeader = ({
           <MessageSquare size={16} /> Community
         </a>
         <a
-          href={PROJECT_LINKS.website}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="neo-btn font-black text-sm uppercase px-2.5 py-2 hover:bg-yellow-300 transition-colors"
-          title="Official Website"
-        >
-          <Globe size={18} />
-        </a>
-        <a
           href={PROJECT_LINKS.github}
           target="_blank"
           rel="noreferrer noopener"
           className="neo-btn font-black text-sm uppercase px-2.5 py-2 hover:bg-neo-primary hover:text-neo-primary-text transition-colors"
           title="GitHub Repository"
+          aria-label="GitHub Repository"
         >
           <img src="/github.svg" alt="GitHub" className="h-5 w-5" />
         </a>
@@ -124,10 +120,11 @@ export const DashboardHeader = ({
           href={PROJECT_LINKS.reportIssue}
           target="_blank"
           rel="noreferrer noopener"
-          className="neo-btn font-black text-sm uppercase px-3 py-2 flex items-center gap-1.5 hover:bg-yellow-300 hover:text-black transition-colors"
+          className="neo-btn font-black text-sm uppercase px-2.5 py-2 hover:bg-yellow-300 hover:text-black transition-colors"
           title="Report Issue on GitHub Discussions"
+          aria-label="Report Issue"
         >
-          <Bug size={16} /> Issue
+          <Bug size={18} />
         </a>
       </div>
     </header>

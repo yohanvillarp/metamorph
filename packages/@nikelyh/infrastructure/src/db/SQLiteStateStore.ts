@@ -64,6 +64,8 @@ interface TokenUsageRow {
 export class SQLiteStateStore implements StateRepository {
   private db: DatabaseSync;
 
+  private closed = false;
+
   constructor(storageDir: string = '.metamorph') {
     // Ensure the hidden directory exists
     try {
@@ -75,6 +77,16 @@ export class SQLiteStateStore implements StateRepository {
     const dbPath = join(storageDir, 'history.db');
     this.db = new DatabaseSync(dbPath);
     this.initTables();
+  }
+
+  /**
+   * Closes the underlying database handle so pending writes are flushed to
+   * disk before the process exits. Safe to call more than once.
+   */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.db.close();
   }
 
   /**

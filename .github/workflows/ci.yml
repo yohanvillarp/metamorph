@@ -59,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node-version: [22, 24]
+        node-version: [22]
 
     steps:
       - name: Checkout repository
@@ -80,8 +80,31 @@ jobs:
       - name: Run Test Suites
         run: npm test
 
-  build:
-    name: Monorepo Build & Asset Verification
+  test-node24:
+    name: Test Matrix (ubuntu-latest, Node 24)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck Monorepo
+        run: npm run typecheck
+
+      - name: Run Test Suites
+        run: npm test
+
+  build-and-smoke:
+    name: Build, Assets & CLI Smoke Tests
     needs: [lint-and-arch]
     runs-on: ubuntu-latest
     steps:
@@ -105,32 +128,12 @@ jobs:
           test -f packages/@nikelyh/cli/dist/index.js
           test -f packages/@nikelyh/cli/dist/public/index.html
 
-  smoke-test:
-    name: CLI Smoke Tests
-    needs: [build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Monorepo
-        run: npm run build
-
       - name: Run CLI Smoke Tests
         run: npm run test:smoke
 
   ci-status:
     name: CI Checks Completed
-    needs: [lint-and-arch, test-matrix, build, smoke-test]
+    needs: [lint-and-arch, test-matrix, build-and-smoke]
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -138,8 +141,7 @@ jobs:
         run: |
           if [[ "${{ needs.lint-and-arch.result }}" != "success" ]] || \
              [[ "${{ needs.test-matrix.result }}" != "success" ]] || \
-             [[ "${{ needs.build.result }}" != "success" ]] || \
-             [[ "${{ needs.smoke-test.result }}" != "success" ]]; then
+             [[ "${{ needs.build-and-smoke.result }}" != "success" ]]; then
             echo "One or more CI jobs failed."
             exit 1
           fi

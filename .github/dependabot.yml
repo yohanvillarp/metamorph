@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Analiza y actualiza dependencias de NPM en todo el Monorepo
+  # Analiza y actualiza dependencias de NPM en todo el Monorepo (agrupadas para reducir ruido)
   - package-ecosystem: "npm"
     directory: "/"
     target-branch: "develop"
@@ -14,20 +14,16 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"] # Evitar breaking changes automáticos
     groups:
-      dev-dependencies:
-        patterns:
-          - "eslint*"
-          - "@typescript-eslint*"
-          - "vite*"
-          - "@vitejs*"
-          - "turbo"
-      core-dependencies:
-        patterns:
-          - "@mozaik-ai/*"
-          - "express"
-          - "ts-morph"
-          - "dotenv"
-          - "cors"
+      production-dependencies:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+      development-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
 
   # Mantiene actualizadas las Actions del propio CI en un único PR agrupado
   - package-ecosystem: "github-actions"
