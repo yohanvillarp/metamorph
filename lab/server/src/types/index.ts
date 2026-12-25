@@ -31,6 +31,9 @@ export interface BenchmarkRunResult {
   buildSuccess?: boolean;
   filesModifiedCount?: number;
   error?: string;
+  metamorphVersion?: string;
+  targetFramework?: string;
+  usedMockLLM?: boolean;
 }
 
 export interface DiffFileEntry {
