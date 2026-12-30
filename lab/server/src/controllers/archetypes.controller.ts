@@ -17,7 +17,8 @@ const ARCHETYPES: ArchetypeInfo[] = [
     name: 'React SPA Full',
     category: 'frontend',
     path: resolve(process.cwd(), 'lab/archetypes/frontend/react-spa-full'),
-    description: 'Comprehensive React SPA with multi-route navigation, layout, and client state.',
+    description:
+      'Comprehensive React SPA with auth context, protected routes, login flow, async data fetching, and a component test suite.',
     sourceFramework: 'react',
     recommendedTargets: ['next', 'vue', 'svelte'],
   },
