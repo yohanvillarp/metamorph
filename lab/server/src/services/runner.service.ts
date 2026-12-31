@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { resolve, join, dirname } from 'node:path';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SandboxService } from './sandbox.service.js';
 import { DiffService } from './diff.service.js';
 import { MetricsService } from './metrics.service.js';
 import { ShadowLocatorService } from './shadow-locator.service.js';
+import { ProvenanceService } from './provenance.service.js';
+import { findMonorepoRoot } from '../utils/monorepo.js';
 import type { BenchmarkRunRequest, BenchmarkRunResult } from '../types/index.js';
 
 export interface RunnerServiceOptions {
@@ -14,21 +15,14 @@ export interface RunnerServiceOptions {
   /** Entry point handed to `node`. Defaults to the built CLI inside the monorepo. */
   cliPath?: string;
   shadowLocator?: ShadowLocatorService;
-}
-
-function findMonorepoRoot(startDir: string): string {
-  let dir = startDir;
-  while (dir !== dirname(dir)) {
-    if (existsSync(join(dir, 'turbo.json'))) return dir;
-    dir = dirname(dir);
-  }
-  return process.cwd();
+  provenance?: ProvenanceService;
 }
 
 export class RunnerService {
   private readonly cliCwd: string;
   private readonly cliPath: string;
   private readonly shadowLocator: ShadowLocatorService;
+  private readonly provenance: ProvenanceService;
 
   constructor(
     private readonly sandboxService: SandboxService,
@@ -41,6 +35,7 @@ export class RunnerService {
     this.cliCwd = options.cliCwd ?? monorepoRoot;
     this.cliPath = options.cliPath ?? resolve(monorepoRoot, 'packages/@nikelyh/cli/dist/index.js');
     this.shadowLocator = options.shadowLocator ?? new ShadowLocatorService();
+    this.provenance = options.provenance ?? new ProvenanceService(monorepoRoot);
   }
 
   public async startBenchmark(
@@ -54,12 +49,13 @@ export class RunnerService {
     // 1. Create isolated sandbox
     const sandboxPath = this.sandboxService.createSandbox(runId, archetypePath);
 
-    // 2. Save initial pending record
+    // 2. Save initial pending record with provenance so even crashed runs carry it
     const initialResult: BenchmarkRunResult = {
       runId,
       archetypeId: req.archetypeId,
       status: 'pending',
       startedAt,
+      ...this.provenanceFields(req),
     };
     this.metricsService.saveRun(initialResult);
 
@@ -88,6 +84,7 @@ export class RunnerService {
       archetypeId: req.archetypeId,
       status: 'running',
       startedAt: new Date(startMs).toISOString(),
+      ...this.provenanceFields(req),
     });
 
     const args = [
@@ -125,6 +122,12 @@ export class RunnerService {
 
       const errorOutput = stderr.trim() || stdout.slice(-2000);
 
+      // Aggregate token usage the CLI recorded in the history.db anchored to its cwd
+      const tokenTotals = this.provenance.collectTokenTotals(
+        runId,
+        join(this.cliCwd, '.metamorph', 'history.db')
+      );
+
       if (exitCode === 0) {
         this.metricsService.saveRun({
           runId,
@@ -135,6 +138,8 @@ export class RunnerService {
           durationMs,
           filesModifiedCount,
           buildSuccess: true,
+          ...this.provenanceFields(req),
+          ...tokenTotals,
         });
       } else {
         this.metricsService.saveRun({
@@ -147,6 +152,8 @@ export class RunnerService {
           filesModifiedCount,
           buildSuccess: false,
           error: errorOutput.slice(0, 2000) || `Process exited with code ${exitCode}`,
+          ...this.provenanceFields(req),
+          ...tokenTotals,
         });
       }
     } catch (err: unknown) {
@@ -159,8 +166,17 @@ export class RunnerService {
         completedAt: new Date().toISOString(),
         durationMs: Date.now() - startMs,
         error: message.slice(0, 2000),
+        ...this.provenanceFields(req),
       });
     }
+  }
+
+  private provenanceFields(req: BenchmarkRunRequest): Pick<BenchmarkRunResult, 'metamorphVersion' | 'targetFramework' | 'usedMockLLM'> {
+    return {
+      metamorphVersion: this.provenance.resolveMetamorphVersion() ?? req.metamorphVersion,
+      targetFramework: req.targetFramework,
+      usedMockLLM: Boolean(req.useMockLLM),
+    };
   }
 
   private spawnProcess(command: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {

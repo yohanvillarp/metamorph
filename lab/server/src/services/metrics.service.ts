@@ -35,6 +35,11 @@ export class MetricsService {
         error TEXT
       );
     `);
+
+    // Auto-migrate schema if columns are missing
+    try { this.db.exec('ALTER TABLE benchmark_runs ADD COLUMN metamorphVersion TEXT'); } catch (e) {}
+    try { this.db.exec('ALTER TABLE benchmark_runs ADD COLUMN targetFramework TEXT'); } catch (e) {}
+    try { this.db.exec('ALTER TABLE benchmark_runs ADD COLUMN usedMockLLM INTEGER DEFAULT 0'); } catch (e) {}
   }
 
   public saveRun(result: BenchmarkRunResult): void {
@@ -42,8 +47,9 @@ export class MetricsService {
       INSERT OR REPLACE INTO benchmark_runs (
         runId, archetypeId, status, startedAt, completedAt,
         durationMs, totalTokens, promptTokens, completionTokens,
-        estimatedCostUsd, buildSuccess, filesModifiedCount, error
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        estimatedCostUsd, buildSuccess, filesModifiedCount, error,
+        metamorphVersion, targetFramework, usedMockLLM
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     stmt.run(
@@ -59,34 +65,27 @@ export class MetricsService {
       result.estimatedCostUsd || null,
       result.buildSuccess ? 1 : 0,
       result.filesModifiedCount || 0,
-      result.error || null
+      result.error || null,
+      result.metamorphVersion || null,
+      result.targetFramework || null,
+      result.usedMockLLM ? 1 : 0
     );
   }
 
   public getAllRuns(): BenchmarkRunResult[] {
     const stmt = this.db.prepare(`SELECT * FROM benchmark_runs ORDER BY startedAt DESC`);
     const rows = stmt.all() as Record<string, unknown>[];
-    return rows.map((r) => ({
-      runId: String(r.runId),
-      archetypeId: String(r.archetypeId),
-      status: r.status as BenchmarkRunResult['status'],
-      startedAt: String(r.startedAt),
-      completedAt: r.completedAt ? String(r.completedAt) : undefined,
-      durationMs: typeof r.durationMs === 'number' ? r.durationMs : undefined,
-      totalTokens: typeof r.totalTokens === 'number' ? r.totalTokens : undefined,
-      promptTokens: typeof r.promptTokens === 'number' ? r.promptTokens : undefined,
-      completionTokens: typeof r.completionTokens === 'number' ? r.completionTokens : undefined,
-      estimatedCostUsd: typeof r.estimatedCostUsd === 'number' ? r.estimatedCostUsd : undefined,
-      buildSuccess: Boolean(r.buildSuccess),
-      filesModifiedCount: typeof r.filesModifiedCount === 'number' ? r.filesModifiedCount : undefined,
-      error: r.error ? String(r.error) : undefined,
-    }));
+    return rows.map((r) => this.mapRow(r));
   }
 
   public getRunById(runId: string): BenchmarkRunResult | null {
     const stmt = this.db.prepare(`SELECT * FROM benchmark_runs WHERE runId = ?`);
     const row = stmt.get(runId) as Record<string, unknown> | undefined;
     if (!row) return null;
+    return this.mapRow(row);
+  }
+
+  private mapRow(row: Record<string, unknown>): BenchmarkRunResult {
     return {
       runId: String(row.runId),
       archetypeId: String(row.archetypeId),
@@ -101,6 +100,9 @@ export class MetricsService {
       buildSuccess: Boolean(row.buildSuccess),
       filesModifiedCount: typeof row.filesModifiedCount === 'number' ? row.filesModifiedCount : undefined,
       error: row.error ? String(row.error) : undefined,
+      metamorphVersion: row.metamorphVersion ? String(row.metamorphVersion) : undefined,
+      targetFramework: row.targetFramework ? String(row.targetFramework) : undefined,
+      usedMockLLM: Boolean(row.usedMockLLM),
     };
   }
 }
