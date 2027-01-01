@@ -15,6 +15,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.18"
   }
 }

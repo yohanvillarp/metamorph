@@ -20,7 +20,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.20.8",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^5.7.0"
   }
 }
